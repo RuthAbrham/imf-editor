@@ -4,9 +4,9 @@ import CurrentElement from './CurrentElement';
 import CurrentRelation from './CurrentRelation';
 import CurrentMultipleElements from './CurrentMultipleElements';
 import { MiniMapStyled } from '@/components/ui/styled';
-import { AspectType } from '@/lib/types';
 import { MiniMapProvider, useMiniMapContext } from '../Navbar/ViewMenu/toggleMiniMap';
 import { Info } from 'lucide-react';
+import { useAspects } from '@/hooks/useAspects';
 
 interface PropertiesPanelProps {
   collapsed: boolean;
@@ -17,22 +17,19 @@ function isEdgeElement(element: Node | Edge): element is Edge {
   return 'source' in element && 'target' in element;
 }
 
-const getAspectColor = (node: any): string => {
-  switch (node.data.aspect as AspectType) {
-    case AspectType.Function:          return '#fff000';
-    case AspectType.Product:           return '#00ffff';
-    case AspectType.Location:          return '#ff00ff';
-    case AspectType.Installed:         return '#424bb2';
-    case AspectType.NoAspect:          return '#E0E0E0';
-    case AspectType.UnspecifiedAspect: return '#9E9E9E';
-    default:                           return '#f2f2f5';
-  }
-};
-
 const PropertiesPanel: React.FC<PropertiesPanelProps> = ({ selectedElements, collapsed }) => {
   const { isMiniMapVisible } = useMiniMapContext();
+  const { getAspectColors } = useAspects();
   const isMultiple = selectedElements.length > 1;
   const singleElement = selectedElements.length === 1 ? selectedElements[0] : null;
+
+  // Get aspect color from the aspects store (supports both built-in and custom aspects)
+  const getAspectColor = (node: any): string => {
+    const aspectId = node.data?.aspect;
+    if (!aspectId) return '#f2f2f5';
+    const colors = getAspectColors(aspectId);
+    return colors.colorLight;
+  };
 
   return (
     <MiniMapProvider>
@@ -51,41 +48,41 @@ const PropertiesPanel: React.FC<PropertiesPanelProps> = ({ selectedElements, col
           </h1>
         </div>
         {!collapsed && (
-            <>
+          <>
             <div className="flex-1 overflow-auto">
               {selectedElements.length > 0 ? (
-              isMultiple ? (
-                <CurrentMultipleElements selectedElements={selectedElements} />
-              ) : singleElement && !isEdgeElement(singleElement) ? (
-                <CurrentElement currentElement={singleElement} />
-              ) : singleElement && isEdgeElement(singleElement) ? (
-                <CurrentRelation currentRelation={singleElement} />
-              ) : null
+                isMultiple ? (
+                  <CurrentMultipleElements selectedElements={selectedElements} />
+                ) : singleElement && !isEdgeElement(singleElement) ? (
+                  <CurrentElement currentElement={singleElement} />
+                ) : singleElement && isEdgeElement(singleElement) ? (
+                  <CurrentRelation currentRelation={singleElement} />
+                ) : null
               ) : (
-              <div className="flex items-center justify-center p-4">
-                <Info className="mr-2" />
-                <p className="text-black dark:text-white">
-                No element or relation selected
-                </p>
-              </div>
+                <div className="flex items-center justify-center p-4">
+                  <Info className="mr-2" />
+                  <p className="text-black dark:text-white">
+                    No element or relation selected
+                  </p>
+                </div>
               )}
             </div>
             {isMiniMapVisible && (
               <MiniMapStyled
-              nodeColor={getAspectColor}
-              pannable
-              zoomable
-              zoomStep={0.5}
-              style={{
-                position: 'relative',
-                width: 224,
-                height: 120,
-                margin: 0,
-                borderTop: '1px solid #9facbc',
-              }}
+                nodeColor={getAspectColor}
+                pannable
+                zoomable
+                zoomStep={0.5}
+                style={{
+                  position: 'relative',
+                  width: 224,
+                  height: 120,
+                  margin: 0,
+                  borderTop: '1px solid #9facbc',
+                }}
               />
             )}
-            </>
+          </>
         )}
       </div>
     </MiniMapProvider>

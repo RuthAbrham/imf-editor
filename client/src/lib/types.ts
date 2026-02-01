@@ -297,3 +297,27 @@ export type ValidUploadEdge = {
   type: EdgeType;
   data: EdgeData;
 };
+
+/**
+ * Represents a custom aspect definition that can be embedded in an IMF model.
+ * This allows aspect configurations to be saved with the model file.
+ */
+export interface AspectDefinition {
+  id: string;
+  name: string;
+  colorLight: string;
+  colorDark: string;
+  foregroundLight: string;
+  foregroundDark: string;
+}
+
+/**
+ * Represents the complete structure of an IMF model file.
+ * Includes nodes, edges, and optionally embedded aspect definitions.
+ */
+export interface ImfModel {
+  nodes: ValidUploadNode[];
+  edges: ValidUploadEdge[];
+  /** Custom aspect definitions embedded in the model. Optional for backwards compatibility. */
+  aspectDefinitions?: AspectDefinition[];
+}

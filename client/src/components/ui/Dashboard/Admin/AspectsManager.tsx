@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAspects, AspectWithColors } from '@/hooks/useAspects';
-import { createAspect, updateAspect, deleteAspect } from '@/api/aspects';
+import { toast } from 'react-toastify';
 import ColorPicker from '@/components/ui/Misc/ColorPicker';
 import { Button } from '@/components/ui/Misc/button';
 import { Input } from '@/components/ui/Misc/input';
@@ -66,7 +66,7 @@ const AspectFormModal: React.FC<{
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
 
-    const { addAspect, updateAspect: updateLocalAspect } = useAspects();
+    const { createLocalAspect, updateAspect: updateLocalAspect } = useAspects();
 
     const isEditing = !!aspect;
 
@@ -100,31 +100,29 @@ const AspectFormModal: React.FC<{
 
         try {
             if (isEditing && aspect) {
-                const updated = await updateAspect(aspect.id, {
+                // Update existing aspect locally
+                updateLocalAspect(aspect.id, {
                     name: name.trim(),
                     colorLight,
                     colorDark,
                     foregroundLight,
                     foregroundDark,
                 });
-                if (updated) {
-                    updateLocalAspect(aspect.id, updated);
-                    onSave();
-                    onClose();
-                }
+                toast.success('Aspect updated successfully');
+                onSave();
+                onClose();
             } else {
-                const created = await createAspect({
-                    name: name.trim(),
+                // Create new aspect locally
+                createLocalAspect(
+                    name.trim(),
                     colorLight,
                     colorDark,
                     foregroundLight,
-                    foregroundDark,
-                });
-                if (created) {
-                    addAspect(created);
-                    onSave();
-                    onClose();
-                }
+                    foregroundDark
+                );
+                toast.success(`Aspect "${name.trim()}" created successfully`);
+                onSave();
+                onClose();
             }
         } catch (err) {
             setError('Failed to save aspect');
@@ -238,16 +236,15 @@ const DeleteConfirmModal: React.FC<{
     const [isDeleting, setIsDeleting] = useState(false);
     const { removeAspect } = useAspects();
 
-    const handleDelete = async () => {
+    const handleDelete = () => {
         if (!aspect) return;
 
         setIsDeleting(true);
-        const success = await deleteAspect(aspect.id);
-        if (success) {
-            removeAspect(aspect.id);
-            onConfirm();
-            onClose();
-        }
+        // Delete aspect locally
+        removeAspect(aspect.id);
+        toast.success('Aspect deleted successfully');
+        onConfirm();
+        onClose();
         setIsDeleting(false);
     };
 

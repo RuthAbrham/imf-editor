@@ -9,8 +9,8 @@ namespace server.Controllers;
 
 /// <summary>
 /// Controller for managing custom aspect types.
-/// Read operations are available to all authenticated users.
-/// Write operations (create, update, delete) are restricted to admins.
+/// All operations are available to authenticated users.
+/// Each user can only see and manage their own custom aspects.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -21,15 +21,18 @@ public class AspectsController(DB db, ILogger<AspectsController> logger) : Contr
     private readonly ILogger<AspectsController> _logger = logger;
 
     /// <summary>
-    /// Get all custom aspects. Available to all authenticated users.
+    /// Get all custom aspects for the current user.
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CustomAspectDto>>> GetAspects()
     {
         try
         {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+            
             var aspects = await _db.CustomAspects
                 .AsNoTracking()
+                .Where(a => a.CreatedBy == userId)
                 .Select(a => new CustomAspectDto
                 {
                     Id = a.Id,
@@ -83,17 +86,11 @@ public class AspectsController(DB db, ILogger<AspectsController> logger) : Contr
     }
 
     /// <summary>
-    /// Create a new custom aspect. Admin only.
+    /// Create a new custom aspect for the current user.
     /// </summary>
     [HttpPost]
     public async Task<IActionResult> CreateAspect([FromBody] CreateAspectRequest request)
     {
-        // Check if user is admin
-        var userRole = User.FindFirst(ClaimTypes.Role)?.Value;
-        if (userRole != "admin")
-        {
-            return StatusCode(403, "Only administrators can create custom aspects.");
-        }
 
         if (!ModelState.IsValid)
         {
@@ -102,16 +99,16 @@ public class AspectsController(DB db, ILogger<AspectsController> logger) : Contr
 
         try
         {
-            // Check for duplicate name
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+            
+            // Check for duplicate name within user's own aspects
             var existingAspect = await _db.CustomAspects
-                .FirstOrDefaultAsync(a => a.Name.ToLower() == request.Name.ToLower());
+                .FirstOrDefaultAsync(a => a.Name.ToLower() == request.Name.ToLower() && a.CreatedBy == userId);
             
             if (existingAspect != null)
             {
                 return BadRequest($"An aspect with the name '{request.Name}' already exists.");
             }
-
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
 
             var aspect = new CustomAspect
             {
@@ -152,17 +149,11 @@ public class AspectsController(DB db, ILogger<AspectsController> logger) : Contr
     }
 
     /// <summary>
-    /// Update an existing custom aspect. Admin only.
+    /// Update an existing custom aspect. User can only update their own aspects.
     /// </summary>
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateAspect(string id, [FromBody] UpdateAspectRequest request)
     {
-        // Check if user is admin
-        var userRole = User.FindFirst(ClaimTypes.Role)?.Value;
-        if (userRole != "admin")
-        {
-            return StatusCode(403, "Only administrators can update custom aspects.");
-        }
 
         if (!ModelState.IsValid)
         {
@@ -171,18 +162,25 @@ public class AspectsController(DB db, ILogger<AspectsController> logger) : Contr
 
         try
         {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
             var aspect = await _db.CustomAspects.FindAsync(id);
 
             if (aspect == null)
             {
                 return NotFound($"Aspect with id {id} does not exist.");
             }
+            
+            // Ensure user can only update their own aspects
+            if (aspect.CreatedBy != userId)
+            {
+                return StatusCode(403, "You can only update your own aspects.");
+            }
 
-            // Check for duplicate name if name is being changed
+            // Check for duplicate name within user's own aspects if name is being changed
             if (!string.IsNullOrEmpty(request.Name) && request.Name != aspect.Name)
             {
                 var existingAspect = await _db.CustomAspects
-                    .FirstOrDefaultAsync(a => a.Name.ToLower() == request.Name.ToLower() && a.Id != id);
+                    .FirstOrDefaultAsync(a => a.Name.ToLower() == request.Name.ToLower() && a.Id != id && a.CreatedBy == userId);
                 
                 if (existingAspect != null)
                 {
@@ -231,26 +229,27 @@ public class AspectsController(DB db, ILogger<AspectsController> logger) : Contr
     }
 
     /// <summary>
-    /// Delete a custom aspect. Admin only.
+    /// Delete a custom aspect. User can only delete their own aspects.
     /// Will fail if any nodes are using this aspect.
     /// </summary>
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAspect(string id)
     {
-        // Check if user is admin
-        var userRole = User.FindFirst(ClaimTypes.Role)?.Value;
-        if (userRole != "admin")
-        {
-            return StatusCode(403, "Only administrators can delete custom aspects.");
-        }
 
         try
         {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
             var aspect = await _db.CustomAspects.FindAsync(id);
 
             if (aspect == null)
             {
                 return NotFound($"Aspect with id {id} does not exist.");
+            }
+            
+            // Ensure user can only delete their own aspects
+            if (aspect.CreatedBy != userId)
+            {
+                return StatusCode(403, "You can only delete your own aspects.");
             }
 
             // Check if any nodes are using this aspect

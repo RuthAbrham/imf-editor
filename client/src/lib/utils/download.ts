@@ -1,17 +1,26 @@
 import { useStore } from '@/hooks';
+import { useAspects } from '@/hooks/useAspects';
 import { type Node } from 'reactflow';
-import { RelationKeys } from '@/lib/types';
+import { RelationKeys, ImfModel } from '@/lib/types';
 import { capitalizeFirstLetter } from '@/lib/utils';
 
 export const downloadFile = async (fileType: string, fileName: string) => {
   const { nodes, edges } = useStore.getState();
+  const { customAspects } = useAspects.getState();
 
   let data: string | Blob;
 
   if (fileType === 'imf') {
-    const imfData = JSON.stringify({ nodes, edges }, null, 2);
+    // Build IMF model with embedded aspect definitions
+    const imfModel: ImfModel = {
+      nodes: nodes as ImfModel['nodes'],
+      edges: edges as ImfModel['edges'],
+      aspectDefinitions: customAspects.length > 0 ? customAspects : undefined,
+    };
+    const imfData = JSON.stringify(imfModel, null, 2);
     data = new Blob([imfData], { type: 'application/json' });
   } else if (fileType === 'rdf') {
+
     const rdfData = mapNodeRelationsToString(nodes);
     data = new Blob([rdfData], { type: 'text/plain' });
   } else {

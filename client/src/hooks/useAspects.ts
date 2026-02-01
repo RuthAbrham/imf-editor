@@ -3,6 +3,18 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { CustomAspect, fetchAspects as apiFetchAspects } from '@/api/aspects';
 
 /**
+ * Calculate relative luminance to determine if text should be light or dark.
+ * Returns value between 0 (darkest) and 1 (lightest).
+ */
+const calculateLuminance = (hexColor: string): number => {
+  const hex = hexColor.replace('#', '');
+  const r = parseInt(hex.substring(0, 2), 16) / 255;
+  const g = parseInt(hex.substring(2, 4), 16) / 255;
+  const b = parseInt(hex.substring(4, 6), 16) / 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+};
+
+/**
  * Built-in aspects that are always available.
  * These match the original AspectType enum values.
  */
@@ -87,12 +99,15 @@ interface AspectsState {
   addAspect: (aspect: CustomAspect) => void;
   updateAspect: (id: string, updates: Partial<CustomAspect>) => void;
   removeAspect: (id: string) => void;
+  clearAspects: () => void; // Clear all custom aspects when loading new model
+  createLocalAspect: (name: string, colorLight: string, colorDark: string, foregroundLight?: string, foregroundDark?: string) => CustomAspect; // Create aspect locally without server
   
   // Selectors
   getAspectColors: (aspectId: string) => AspectColors;
   getAllAspects: () => AspectWithColors[];
   getAspectById: (id: string) => AspectWithColors | undefined;
 }
+
 
 export const useAspects = create<AspectsState>()(
   persist(
@@ -138,6 +153,25 @@ export const useAspects = create<AspectsState>()(
         set((state) => ({
           customAspects: state.customAspects.filter((a) => a.id !== id),
         }));
+      },
+
+      clearAspects: () => {
+        set({ customAspects: [], lastFetched: null });
+      },
+
+      createLocalAspect: (name, colorLight, colorDark, foregroundLight, foregroundDark) => {
+        const newAspect: CustomAspect = {
+          id: name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now(),
+          name,
+          colorLight,
+          colorDark,
+          foregroundLight: foregroundLight || (calculateLuminance(colorLight) > 0.5 ? '#000000' : '#ffffff'),
+          foregroundDark: foregroundDark || (calculateLuminance(colorDark) > 0.5 ? '#000000' : '#ffffff'),
+        };
+        set((state) => ({
+          customAspects: [...state.customAspects, newAspect],
+        }));
+        return newAspect;
       },
 
       getAspectColors: (aspectId) => {

@@ -1,14 +1,20 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import { NodeType } from '@/lib/types';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import RelationsMenu from './RelationsMenu';
 import { useAspects, AspectWithColors } from '@/hooks/useAspects';
+import { storeSelector, useStore } from '@/hooks';
+import { shallow } from 'zustand/shallow';
+import AspectFormDialog from './AspectFormDialog';
+import AspectDeleteDialog from './AspectDeleteDialog';
+import AspectMenu from './AspectMenu';
 
 interface DynamicNavItem {
   title: string;
   aspectId: string;
   colorLight: string;
   subtitle: string;
+  isBuiltIn: boolean;
   children: {
     title: string;
     description: string;
@@ -61,6 +67,7 @@ const generateNavItems = (aspects: AspectWithColors[]): DynamicNavItem[] => {
       aspectId: aspect.id,
       colorLight: aspect.colorLight,
       subtitle: `Add ${aspect.name.toLowerCase()} to editor`,
+      isBuiltIn: aspect.isBuiltIn,
       children,
     };
   });
@@ -71,13 +78,24 @@ interface ModellingPanelProps {
 }
 
 const ModellingPanel: React.FC<ModellingPanelProps> = () => {
-  const { getAllAspects, customAspects } = useAspects();
+  const { getAllAspects, customAspects, getAspectById } = useAspects();
+  const { nodes } = useStore(storeSelector, shallow);
+
+  // Dialog states
+  const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [selectedAspect, setSelectedAspect] = useState<AspectWithColors | null>(null);
 
   // Combine built-in and custom aspects, memoized for performance
   const navItems = useMemo(() => {
     const allAspects = getAllAspects();
     return generateNavItems(allAspects);
   }, [getAllAspects, customAspects]);
+
+  // Check if an aspect is in use by any node
+  const isAspectInUse = useCallback((aspectId: string): boolean => {
+    return nodes.some(node => node.data?.aspect === aspectId);
+  }, [nodes]);
 
   const onDragStart = (event: React.DragEvent, nodeType: NodeType, aspectId: string, colorLight: string) => {
     const dragPreview = document.createElement("div");
@@ -121,6 +139,35 @@ const ModellingPanel: React.FC<ModellingPanelProps> = () => {
     setCollapseRelations(!collapseRelations);
   };
 
+  // CRUD handlers
+  const handleCreateAspect = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedAspect(null);
+    setIsFormDialogOpen(true);
+  };
+
+  const handleEditAspect = (aspectId: string) => {
+    const aspect = getAspectById(aspectId);
+    if (aspect) {
+      setSelectedAspect(aspect);
+      setIsFormDialogOpen(true);
+    }
+  };
+
+  const handleDeleteAspect = (aspectId: string) => {
+    const aspect = getAspectById(aspectId);
+    if (aspect) {
+      setSelectedAspect(aspect);
+      setIsDeleteDialogOpen(true);
+    }
+  };
+
+  const handleDialogClose = () => {
+    setIsFormDialogOpen(false);
+    setIsDeleteDialogOpen(false);
+    setSelectedAspect(null);
+  };
+
   return (
     <div className="h-full w-full text-white border-r border-[#9facbc] bg-white dark:bg-navbar-dark
         overflow-y-auto
@@ -131,19 +178,43 @@ const ModellingPanel: React.FC<ModellingPanelProps> = () => {
         dark:[&::-webkit-scrollbar-thumb]:bg-neutral-500
         [scrollbar-width:thin]
         [scrollbar-color:lightGray_transparent]">
-      <div className="pb-2 pl-4 pt-2 mb-2 border-b border-[#9facbc]" onClick={toggleElements}>
+      <div className="pb-2 pl-4 pt-2 mb-2 border-b border-[#9facbc]">
         <div className="flex items-center justify-between">
-          <h1 className="text-lg text-black dark:text-white font-semibold">Elements</h1>
-          {collapseElements
-            ? <ChevronUp className="text-black dark:text-white size-5 hover:cursor-pointer mr-2" />
-            : <ChevronDown className="text-black dark:text-white size-5 hover:cursor-pointer mr-2" />}
+          <h1
+            className="text-lg text-black dark:text-white font-semibold cursor-pointer flex-1"
+            onClick={toggleElements}
+          >
+            Elements
+          </h1>
+          <div className="flex items-center gap-1 mr-2">
+            <button
+              onClick={handleCreateAspect}
+              className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              title="Add custom aspect"
+            >
+              <Plus className="w-4 h-4 text-black dark:text-white" />
+            </button>
+            <div onClick={toggleElements} className="cursor-pointer">
+              {collapseElements
+                ? <ChevronUp className="text-black dark:text-white size-5" />
+                : <ChevronDown className="text-black dark:text-white size-5" />}
+            </div>
+          </div>
         </div>
       </div>
       {!collapseElements && (
         <>
           {navItems.map((node) => (
             <div key={node.aspectId} className="mb-1 border-b border-[#9facbc]">
-              <h2 className="ml-4 text-sm text-black dark:text-white">{node.title}</h2>
+              <div className="flex items-center justify-between ml-4 mr-2">
+                <h2 className="text-sm text-black dark:text-white">{node.title}</h2>
+                {!node.isBuiltIn && (
+                  <AspectMenu
+                    onEdit={() => handleEditAspect(node.aspectId)}
+                    onDelete={() => handleDeleteAspect(node.aspectId)}
+                  />
+                )}
+              </div>
               <div className="flex justify-center gap-2">
                 {node.children.map((component) => (
                   <span
@@ -193,9 +264,24 @@ const ModellingPanel: React.FC<ModellingPanelProps> = () => {
         </div>
       </div>
       {!collapseRelations && <RelationsMenu />}
+
+      {/* Dialogs */}
+      <AspectFormDialog
+        isOpen={isFormDialogOpen}
+        onClose={handleDialogClose}
+        aspect={selectedAspect ?? undefined}
+        onSave={handleDialogClose}
+      />
+
+      <AspectDeleteDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={handleDialogClose}
+        aspect={selectedAspect}
+        isInUse={selectedAspect ? isAspectInUse(selectedAspect.id) : false}
+        onConfirm={handleDialogClose}
+      />
     </div>
   );
 };
 
 export default ModellingPanel;
-

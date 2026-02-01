@@ -5,7 +5,6 @@ import { Separator } from '@/components/ui/Misc/separator';
 import Register from './Register';
 import { columns } from './Columns';
 import DataTable from './DataTable';
-import AspectsManager from './AspectsManager';
 import { SetStateAction, useState } from 'react';
 
 const AdminDashboard = () => {
@@ -37,12 +36,10 @@ const AdminDashboard = () => {
       onValueChange={handleTabChange}
       className="mt-14 flex w-screen flex-col items-center justify-start"
     >
-      <TabsList className="bg-transparent grid w-[450px] grid-cols-5">
+      <TabsList className="bg-transparent grid w-[300px] grid-cols-3">
         <TabsTrigger value="manage" style={{ fontSize: '1.25rem' }} className="dark:text-white">Manage users</TabsTrigger>
         <Separator orientation="vertical" className="mx-auto dark:bg-white" />
         <TabsTrigger value="register" style={{ fontSize: '1.25rem' }}>Register user</TabsTrigger>
-        <Separator orientation="vertical" className="mx-auto dark:bg-white" />
-        <TabsTrigger value="aspects" style={{ fontSize: '1.25rem' }}>Aspects</TabsTrigger>
       </TabsList>
 
       <TabsContent value="manage">
@@ -52,9 +49,6 @@ const AdminDashboard = () => {
       </TabsContent>
       <TabsContent value="register" className="h-full">
         <Register />
-      </TabsContent>
-      <TabsContent value="aspects" className="w-full max-w-4xl">
-        <AspectsManager />
       </TabsContent>
 
       <div className="mt-6 flex justify-center ">

@@ -38,12 +38,14 @@ import Toolbar from '@/components/ui/Toolbar/Toolbar';
 import CanvasMenu from '@/components/ui/Misc/CanvasMenu';
 import { fetchNodes } from '@/api/nodes';
 import { fetchEdges } from '@/api/edges';
+import { fetchAspects } from '@/api/aspects';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useClipboard } from '@/hooks/useClipboard';
 import { useGridContext } from '@/components/ui/Navbar/ViewMenu/toggleGrid';
 import { useNodeOperations } from '@/hooks/useNodeOperations';
 import { useTogglePanel } from '@/hooks/useTogglePanel';
 import useConnection from '@/hooks/useConnection';
+import { useAspects } from '@/hooks/useAspects';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const PANEL_WIDTH = 224;
@@ -83,8 +85,8 @@ const Editor: React.FC = () => {
   const { startDraggingRelation, endDraggingRelation } = useConnection();
 
   const { isModelingPanelCollapsed, isPropertiesPanelCollapsed, toggleModelingPanel, togglePropertiesPanel } = useTogglePanel();
-    
-  
+
+  const { setCustomAspects } = useAspects();
 
   const handleNodeContextMenu = useCallback(
     (event: React.MouseEvent, node: Node) => {
@@ -105,7 +107,7 @@ const Editor: React.FC = () => {
     connector: (p: any) => <Connector {...p} onRightClick={handleNodeContextMenu} />,
     terminal: (p: any) => <Terminal {...p} onRightClick={handleNodeContextMenu} />,
   }), [handleNodeContextMenu]);
-  
+
   const edgeTypes = useMemo(
     () => ({
       part: Part,
@@ -122,6 +124,10 @@ const Editor: React.FC = () => {
 
   useEffect(() => {
     (async () => {
+      // Load custom aspects from server
+      const aspects = await fetchAspects();
+      setCustomAspects(aspects);
+
       const fetchedEdges = (await fetchEdges()) ?? [];
       let fetchedNodes = (await fetchNodes()) ?? [];
       fetchedNodes = fetchedNodes.map((n) =>
@@ -132,7 +138,7 @@ const Editor: React.FC = () => {
       setNodes(fetchedNodes as Node[]);
       setEdges(fetchedEdges as Edge[]);
     })();
-  }, [setNodes, setEdges]);
+  }, [setNodes, setEdges, setCustomAspects]);
 
   const onLoad = (inst: ReactFlowInstance) => setReactFlowInstance(inst);
   const onMoveEnd = () => setCurrentZoom(reactFlowInstance?.getZoom() || 1);
@@ -235,7 +241,7 @@ const Editor: React.FC = () => {
           transform: 'translateY(-50%)',
         }}
       >
-      {isModelingPanelCollapsed ? (
+        {isModelingPanelCollapsed ? (
           <ChevronRight size={16} />
         ) : (
           <ChevronLeft size={16} />
@@ -262,20 +268,20 @@ const Editor: React.FC = () => {
         <div
           style={{
             position: 'fixed',
-            left:   canvasMenu.x,
-            top:    canvasMenu.y,
+            left: canvasMenu.x,
+            top: canvasMenu.y,
             zIndex: 9999,
           }}
         >
           <CanvasMenu
-            onMoveToFront={() => { } }
-            onMoveToBack={() => { } }
+            onMoveToFront={() => { }}
+            onMoveToBack={() => { }}
             onTerminalDetach={() => handleTerminalDetach(canvasMenu.nodeId)}
             onClose={() => setCanvasMenu(null)}
             nodeType={nodes.find((n) => n.id === canvasMenu.nodeId)?.type}
             hasParent={Boolean(
               nodes.find((n) => n.id === canvasMenu.nodeId)?.parentId
-            )} x={0} y={0}          />
+            )} x={0} y={0} />
         </div>
       )}
 
